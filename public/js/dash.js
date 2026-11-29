@@ -41,30 +41,45 @@
         }
         return box;
       };
+      const openNav = () => {
+        let layer;
+        const current = (location.hash || '#/').split('?')[0];
+        const box = buildNav(() => layer.close());
+        box.querySelectorAll('a').forEach((a) => { if (a.getAttribute('href') === current) a.setAttribute('aria-current', 'page'); });
+        // badge counts are filled in after load, so copy them from the sidebar
+        box.querySelectorAll('[data-badge]').forEach((b) => { const src = side.querySelector(`[data-badge="${b.dataset.badge}"]`); if (src) { b.textContent = src.textContent; b.hidden = src.hidden; } });
+        const wrap = h('div', { class: 'sidebar in-drawer' }, box, storeLink ? h('a', { class: 'nav-item', href: storeLink.href }, icon('external'), storeLink.label) : null);
+        layer = PM.drawer({ title: appName, side: 'left', content: wrap });
+      };
       const side = h('aside', { class: 'sidebar', 'aria-label': 'Sidebar' }, h('a', { class: 'logo', href: '#/' }, h('span', { class: 'logo-mark' }, 'P'), appName), buildNav(null),
         h('div', { style: 'margin-top:auto;padding-top:16px' }, storeLink ? h('a', { class: 'nav-item', href: storeLink.href, target: '_blank', rel: 'noopener' }, icon('external'), storeLink.label) : null));
       const outlet = h('main', { id: 'main', class: 'app-main', tabindex: -1 });
       const notifBadge = h('span', { class: 'badge-dot', hidden: true });
       const topbar = h('header', { class: 'topbar glass' },
-        h('button', { class: 'btn btn-ghost btn-icon menu-btn', type: 'button', 'aria-label': 'Open menu', onclick: () => {
-          let layer;
-          const wrap = h('div', { class: 'sidebar in-drawer' }, buildNav(() => layer.close()));
-          layer = PM.drawer({ title: appName, side: 'left', content: wrap });
-        } }, icon('menu')),
-        h('div', { class: 'grow' }),
+        h('button', { class: 'btn btn-ghost btn-icon menu-btn', type: 'button', 'aria-label': 'Open menu', onclick: openNav }, icon('menu')),
+        h('div', { class: 'grow' }, h('div', { class: 'topbar-name truncate' }, appName)),
         PM.theme.toggleButton(),
         h('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': 'Notifications', onclick: () => PM.dash.notifications(notifBadge) }, icon('bell'), notifBadge),
         h('button', { class: 'btn btn-ghost', type: 'button', 'aria-haspopup': 'menu', onclick: (e) => PM.popover(e.currentTarget, [
           h('div', { style: 'padding:8px 12px' }, h('strong', null, user.name), h('div', { class: 'xs muted' }, user.email)), h('hr', { style: 'margin:4px 0' }),
           h('a', { class: 'menu-item', href: '/' }, icon('store'), 'Visit the shop'), h('button', { class: 'menu-item', type: 'button', onclick: onLogout }, icon('logout'), 'Log out')]) },
-        h('span', { class: 'avatar', style: 'width:30px;height:30px' }, fmt.initials(user.name)), h('span', { class: 'small bold', style: 'max-width:140px', title: user.name }, user.name.split(' ')[0]), icon('chevron-down')));
+        h('span', { class: 'avatar', style: 'width:30px;height:30px' }, fmt.initials(user.name)), h('span', { class: 'small bold user-name', style: 'max-width:140px', title: user.name }, user.name.split(' ')[0]), icon('chevron-down')));
       api('/notifications?limit=1').then((d) => { notifBadge.textContent = d.unread; notifBadge.hidden = !d.unread; }).catch(() => {});
+      // bottom bar on phones: the first few destinations, everything else under "Menu"
+      const quick = nav.filter((n) => !n.group).slice(0, 4);
+      const tabbar = h('nav', { class: 'tabbar dash-tabbar', 'aria-label': 'Quick navigation' },
+        quick.map((n) => {
+          const a = h('a', { class: 'tabbar-item', href: '#' + n.path }, h('span', { class: 'tabbar-ico' }, icon(n.icon), h('span', { class: 'badge-dot', hidden: true, 'data-badge': n.key })), h('span', null, n.label.split(' ')[0]));
+          links.set(n.path, [links.get(n.path), a].flat().filter(Boolean));
+          return a;
+        }),
+        h('button', { class: 'tabbar-item', type: 'button', onclick: openNav }, h('span', { class: 'tabbar-ico' }, icon('menu')), h('span', null, 'Menu')));
       return {
-        el: h('div', { class: 'app' }, side, h('div', { style: 'min-width:0' }, topbar, outlet)),
+        el: h('div', { class: 'app' }, side, h('div', { style: 'min-width:0' }, topbar, outlet), tabbar),
         outlet,
         setActive(path) {
           const best = [...links.keys()].filter((p) => p === path || (p !== '/' && path.startsWith(p + '/'))).sort((a, b) => b.length - a.length)[0];
-          for (const [p, a] of links) a.setAttribute('aria-current', p === best ? 'page' : 'false');
+          for (const [p, a] of links) [a].flat().forEach((x) => x.setAttribute('aria-current', p === best ? 'page' : 'false'));
           document.querySelectorAll('[data-badge]').forEach((b) => b.removeAttribute('data-x'));
         },
         setBadge(key, n) { document.querySelectorAll(`[data-badge="${key}"]`).forEach((b) => { b.textContent = n; b.hidden = !n; }); },

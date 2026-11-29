@@ -32,6 +32,8 @@
     }
   }
   PM.append = append;
+  // like el.replaceChildren(), but skips null / false instead of printing them
+  PM.fill = (el, ...children) => { el.replaceChildren(); append(el, children); };
 
   PM.debounce = function (fn, ms = 250) {
     let t;
@@ -193,7 +195,7 @@
     label: (s) => String(s || '').replace(/_/g, ' ').replace(/\bid\b/g, 'ID').replace(/^./, (c) => c.toUpperCase()),
   };
 
-  const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160"><rect width="200" height="160" fill="#e8eaf4"/><path d="M60 110l30-36 22 26 16-18 24 28z" fill="#c9cde0"/><circle cx="76" cy="56" r="10" fill="#c9cde0"/></svg>');
+  const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160"><rect width="200" height="160" fill="#ececea"/><path d="M60 110l30-36 22 26 16-18 24 28z" fill="#d1d1cc"/><circle cx="76" cy="56" r="10" fill="#d1d1cc"/></svg>');
   PM.asset = (u) => (!u ? PLACEHOLDER : /^(https?:|data:|blob:|\/)/.test(u) ? u : '/' + u);
   PM.img = function (src, alt, props) {
     const el = h('img', { src: PM.asset(src), alt: alt || '', loading: 'lazy', decoding: 'async', ...props });
@@ -234,6 +236,8 @@
     get: () => document.documentElement.getAttribute('data-theme') || 'light',
     set(t) {
       document.documentElement.setAttribute('data-theme', t);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = t === 'dark' ? '#0c0e1a' : '#ffffff';
       try { localStorage.setItem('pm-theme', t); } catch { /* ignore */ }
       document.dispatchEvent(new CustomEvent('themechange'));
     },
@@ -268,6 +272,15 @@
 
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+  PM.isTouch = () => Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  PM.isNarrow = () => Boolean(window.matchMedia && window.matchMedia('(max-width: 719px)').matches);
+  // On phones a detail panel sits below its list, so bring it into view after a tap.
+  PM.reveal = (el) => { if (window.innerWidth < 900) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+
+  // A route change (a link, or the phone's back button) closes any open dialog or drawer.
+  const layers = new Set();
+  window.addEventListener('hashchange', () => { for (const close of [...layers]) close(); });
+
   function openLayer(panel, { className = '', onClose, label } = {}) {
     const previous = document.activeElement;
     const backdrop = h('div', { class: 'backdrop ' + className }, panel);
@@ -278,6 +291,7 @@
     const close = (result) => {
       if (closed) return;
       closed = true;
+      layers.delete(close);
       document.removeEventListener('keydown', onKey, true);
       backdrop.remove();
       if (!document.querySelector('.backdrop')) document.body.style.overflow = '';
@@ -296,11 +310,12 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
     }
+    layers.add(close);
     backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(); });
     document.addEventListener('keydown', onKey, true);
     document.body.append(backdrop);
     document.body.style.overflow = 'hidden';
-    const auto = panel.querySelector('[autofocus]') || panel.querySelector('input, select, textarea') || panel.querySelector(FOCUSABLE);
+    const auto = panel.querySelector('[autofocus]') || (PM.isTouch() ? null : panel.querySelector('input, select, textarea')) || panel.querySelector(FOCUSABLE);
     if (auto) setTimeout(() => auto.focus(), 30);
     return { close, el: panel, backdrop };
   }
@@ -353,16 +368,18 @@
     const rect = anchor.getBoundingClientRect();
     const pop = h('div', { class: 'popover', role: 'menu' }, content);
     pop.style.top = window.scrollY + rect.bottom + 6 + 'px';
+    pop.style.maxHeight = Math.max(160, window.innerHeight - rect.bottom - 16) + 'px';
     document.body.append(pop);
     const w = pop.offsetWidth;
     const left = align === 'right' ? rect.right - w : rect.left;
     pop.style.left = Math.max(8, Math.min(window.scrollX + left, window.innerWidth - w - 8)) + 'px';
-    const close = () => { pop.remove(); document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', key, true); anchor.setAttribute('aria-expanded', 'false'); };
+    const close = () => { pop.remove(); window.removeEventListener('hashchange', close); document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', key, true); anchor.setAttribute('aria-expanded', 'false'); };
     const outside = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) close(); };
     const key = (e) => { if (e.key === 'Escape') { close(); anchor.focus(); } };
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', key, true);
     pop.addEventListener('click', (e) => { if (e.target.closest('a, button')) setTimeout(close, 0); });
+    window.addEventListener('hashchange', close);
     anchor.setAttribute('aria-expanded', 'true');
     const first = pop.querySelector(FOCUSABLE);
     if (first) first.focus();
@@ -509,6 +526,10 @@
       }, t.label, t.count != null ? h('span', { class: 'count' }, PM.fmt.num(t.count)) : null)));
     };
     draw(active);
+    list.addEventListener('click', () => {
+      const on = list.querySelector('[aria-selected="true"]');
+      if (on) list.scrollTo({ left: on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+    });
     return list;
   };
 
@@ -552,15 +573,18 @@
       if (!list.length) { wrap.replaceChildren(empty || PM.empty({ icon: 'file', title: 'Nothing here yet' })); return; }
       const allChecked = list.length && list.every((r) => selected.has(r[rowKey]));
       const head = h('tr', null,
-        selectable ? h('th', { style: 'width:40px' }, h('input', { type: 'checkbox', 'aria-label': 'Select all rows', checked: allChecked,
+        selectable ? h('th', { class: 'th-check', style: 'width:40px' }, h('input', { type: 'checkbox', 'aria-label': 'Select all rows', checked: allChecked,
           onchange: (e) => { list.forEach((r) => (e.target.checked ? selected.add(r[rowKey]) : selected.delete(r[rowKey]))); if (onSelect) onSelect([...selected]); draw(); } })) : null,
-        columns.map((c) => h('th', { class: c.align === 'r' ? 'ta-r' : c.align === 'c' ? 'ta-c' : '', 'aria-sort': sortKey === c.key ? (sortDir === 1 ? 'ascending' : 'descending') : null },
+        columns.map((c) => h('th', { class: (c.sortable ? 'th-sort ' : '') + (c.align === 'r' ? 'ta-r' : c.align === 'c' ? 'ta-c' : ''), 'aria-sort': sortKey === c.key ? (sortDir === 1 ? 'ascending' : 'descending') : null },
           c.sortable ? h('button', { type: 'button', onclick: () => { if (sortKey === c.key) sortDir *= -1; else { sortKey = c.key; sortDir = 1; } draw(); } }, c.label, PM.icon('sort')) : c.label)));
       const body = list.map((r, i) => h('tr', null,
-        selectable ? h('td', null, h('input', { type: 'checkbox', 'aria-label': 'Select row', checked: selected.has(r[rowKey]),
+        selectable ? h('td', { class: 'td-check' }, h('input', { type: 'checkbox', 'aria-label': 'Select row', checked: selected.has(r[rowKey]),
           onchange: (e) => { if (e.target.checked) selected.add(r[rowKey]); else selected.delete(r[rowKey]); if (onSelect) onSelect([...selected]); draw(); } })) : null,
-        columns.map((c) => h('td', { class: (c.align === 'r' ? 'ta-r ' : c.align === 'c' ? 'ta-c ' : '') + (c.cls || '') }, c.render ? c.render(r, i) : r[c.key]))));
-      wrap.replaceChildren(h('table', { class: 'table' }, h('thead', null, head), h('tbody', null, body)));
+        columns.map((c, n) => h('td', {
+          class: (c.align === 'r' ? 'ta-r ' : c.align === 'c' ? 'ta-c ' : '') + (n === 0 ? 'td-title ' : !c.label ? 'td-actions ' : '') + (c.cls || ''),
+          'data-label': c.label || null,
+        }, h('div', { class: 'td-value' }, c.render ? c.render(r, i) : r[c.key])))));
+      wrap.replaceChildren(h('table', { class: 'table table-cards' }, h('thead', null, head), h('tbody', null, body)));
     };
     draw();
     return {
@@ -609,7 +633,7 @@
   function attachTip(wrap, plot, labels, series, fmt, geom, onMove, onLeave) {
     const tip = h('div', { class: 'chart-tip', hidden: true });
     wrap.append(tip);
-    plot.addEventListener('pointermove', (e) => {
+    const show = (e) => {
       const box = plot.getBoundingClientRect();
       const x = ((e.clientX - box.left) / box.width) * geom.W;
       const i = Math.max(0, Math.min(labels.length - 1, Math.round((x - geom.l) / geom.step - geom.offset)));
@@ -619,7 +643,9 @@
       tip.style.left = Math.max(60, Math.min(px, box.width - 60)) + 'px';
       tip.style.top = '24px';
       if (onMove) onMove(i);
-    });
+    };
+    plot.addEventListener('pointermove', show);
+    plot.addEventListener('pointerdown', show);
     plot.addEventListener('pointerleave', () => { tip.hidden = true; if (onLeave) onLeave(); });
   }
 
@@ -635,7 +661,8 @@
 
   PM.charts = {
     line({ labels, series, height = 240, fmt = PM.fmt.num, fmtAxis = PM.fmt.compact, area = true }) {
-      const W = 720; const H = height; const l = 46; const r = 14; const t = 12; const b = 28;
+      const narrow = PM.isNarrow();
+      const W = narrow ? 360 : 720; const H = height; const l = narrow ? 38 : 46; const r = narrow ? 8 : 14; const t = 12; const b = 28;
       series = series.map((s, i) => ({ ...s, color: s.color || COLORS[i % COLORS.length] }));
       const max = niceMax(Math.max(1, ...series.flatMap((s) => s.values)));
       const step = labels.length > 1 ? (W - l - r) / (labels.length - 1) : 0;
@@ -651,8 +678,8 @@
       });
       root.append(defs);
       axes(root, W, H, l, r, t, b, max, fmtAxis);
-      const every = Math.max(1, Math.ceil(labels.length / 7));
-      labels.forEach((lab, i) => { if (i % every === 0 || i === labels.length - 1) { const tx = svg('text', { x: X(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle' }); tx.textContent = lab; root.append(tx); } });
+      const every = Math.max(1, Math.ceil(labels.length / (narrow ? 4 : 7)));
+      labels.forEach((lab, i) => { if ((i % every === 0 && (!narrow || labels.length - 1 - i >= every * 0.7)) || i === labels.length - 1) { const tx = svg('text', { x: X(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle' }); tx.textContent = lab; root.append(tx); } });
       series.forEach((s, si) => {
         const pts = s.values.map((v, i) => [X(i), Y(v)]);
         if (!pts.length) return;
@@ -675,14 +702,15 @@
     },
 
     bar({ labels, series, height = 240, fmt = PM.fmt.num, fmtAxis = PM.fmt.compact }) {
-      const W = 720; const H = height; const l = 46; const r = 14; const t = 12; const b = 28;
+      const narrow = PM.isNarrow();
+      const W = narrow ? 360 : 720; const H = height; const l = narrow ? 38 : 46; const r = narrow ? 8 : 14; const t = 12; const b = 28;
       series = series.map((s, i) => ({ ...s, color: s.color || COLORS[i % COLORS.length] }));
       const max = niceMax(Math.max(1, ...series.flatMap((s) => s.values)));
       const slot = (W - l - r) / labels.length;
       const bw = Math.min(46, (slot * 0.72) / series.length);
       const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Bar chart of ${series.map((s) => s.name).join(', ')}` });
       axes(root, W, H, l, r, t, b, max, fmtAxis);
-      const every = Math.max(1, Math.ceil(labels.length / 8));
+      const every = Math.max(1, Math.ceil(labels.length / (narrow ? 5 : 8)));
       labels.forEach((lab, i) => {
         if (i % every === 0) { const tx = svg('text', { x: l + slot * (i + 0.5), y: H - 8, 'text-anchor': 'middle' }); tx.textContent = lab; root.append(tx); }
         series.forEach((s, si) => {

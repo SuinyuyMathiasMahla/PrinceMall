@@ -189,8 +189,8 @@
           h('div', { class: 'progress mt-1', role: 'progressbar', 'aria-label': 'Progress to next tier', 'aria-valuenow': t.next ? Math.round((d.stats.points / target) * 100) : 100 }, h('span', { style: `width:${t.next ? Math.min(100, (d.stats.points / target) * 100) : 100}%` })),
           h('p', { class: 'small muted mb-0 mt-1' }, t.next ? `${fmt.num(t.next.needed)} more points to reach ${t.next.name}.` : 'You have reached the top tier. Thank you!')),
         h('div', { class: 'card card-pad' }, h('div', { class: 'row between' }, h('h3', { style: 'margin:0' }, 'Recent orders'), h('a', { class: 'small', href: '#/account/orders' }, 'See all')),
-          d.recentOrders.length ? h('div', { class: 'stack-sm mt-1' }, d.recentOrders.map((o) => h('a', { class: 'menu-item', href: '#/account/orders/' + o.id, style: 'border:1px solid var(--border)' }, h('span', { class: 'grow' }, h('strong', null, o.id), h('div', { class: 'xs muted' }, fmt.date(o.createdAt))), PM.status(o.status), h('span', { class: 'price' }, fmt.price(o.total))))) : PM.empty({ icon: 'package', title: 'No orders yet', text: 'When you order, it will appear here.' })),
-        d.recommendations.length ? h('div', null, h('h2', null, 'Recommended for you'), S.productGrid(d.recommendations)) : null);
+          d.recentOrders.length ? h('div', { class: 'stack-sm mt-1' }, d.recentOrders.map((o) => h('a', { class: 'menu-item', href: '#/account/orders/' + o.id, style: 'border:1px solid var(--border)' }, h('span', { class: 'grow' }, h('strong', { class: 'nowrap' }, o.id), h('div', { class: 'xs muted' }, fmt.date(o.createdAt))), PM.status(o.status), h('span', { class: 'price' }, fmt.price(o.total))))) : PM.empty({ icon: 'package', title: 'No orders yet', text: 'When you order, it will appear here.' })),
+        d.recommendations.length ? h('div', null, h('h2', null, 'Recommended for you'), S.productRow(d.recommendations)) : null);
     }));
 
     // =========================================================== ORDERS
@@ -259,7 +259,7 @@
         h('div', { class: 'row between no-print' }, h('a', { class: 'btn', href: '#/account/orders/' + o.id }, icon('chevron-left'), 'Back to order'), h('button', { class: 'btn btn-primary', type: 'button', onclick: () => window.print() }, icon('receipt'), 'Print / save as PDF')),
         h('article', { class: 'invoice' }, h('div', { class: 'row between' }, h('div', null, h('h1', { style: 'margin:0' }, 'INVOICE'), h('div', { class: 'small' }, `Order ${o.id}`)), h('div', { style: 'text-align:right' }, h('strong', null, 'PrinceMall'), h('div', { class: 'small' }, fmt.date(o.createdAt)))),
           h('div', { class: 'grid cols-2 small', style: 'margin:20px 0' }, h('div', null, h('strong', null, 'Billed to'), h('div', null, (o.billingAddress || o.shippingAddress).fullName, h('br'), (o.billingAddress || o.shippingAddress).address + ', ' + (o.billingAddress || o.shippingAddress).city, h('br'), buyer.email)), h('div', null, h('strong', null, 'Shipped to'), h('div', null, o.shippingAddress.fullName, h('br'), o.shippingAddress.address + ', ' + o.shippingAddress.city))),
-          h('table', null, h('thead', null, h('tr', null, ['Item', 'Seller', 'Qty', 'Price', 'Total'].map((t) => h('th', null, t)))), h('tbody', null, o.shipments.flatMap((s) => s.items.map((it) => h('tr', null, h('td', null, it.name + (it.color ? ` (${it.color})` : '')), h('td', null, s.storeName), h('td', null, String(it.quantity)), h('td', null, fmt.price(it.price)), h('td', null, fmt.price(it.lineTotal))))))),
+          h('div', { class: 'invoice-scroll' }, h('table', null, h('thead', null, h('tr', null, ['Item', 'Seller', 'Qty', 'Price', 'Total'].map((t) => h('th', null, t)))), h('tbody', null, o.shipments.flatMap((s) => s.items.map((it) => h('tr', null, h('td', null, it.name + (it.color ? ` (${it.color})` : '')), h('td', null, s.storeName), h('td', null, String(it.quantity)), h('td', null, fmt.price(it.price)), h('td', null, fmt.price(it.lineTotal)))))))),
           h('div', { style: 'max-width:320px;margin-left:auto;margin-top:16px' }, S.totalsBlock({ subtotal: o.subtotal, discount: o.discount, couponCode: o.couponCode, shippingFee: o.shippingFee, tax: o.tax, total: o.total })),
           h('p', { class: 'small', style: 'margin-top:24px' }, `Payment: ${fmt.label(o.paymentMethod)} (${o.paymentStatus}). Thank you for shopping with PrinceMall. Demo invoice: not a tax document.`)));
     });
@@ -315,12 +315,13 @@
           const chat = h('div', { class: 'chat', tabindex: 0, 'aria-label': 'Conversation' }, t.messages.map((m) => h('div', { class: 'bubble' + (m.from === 'buyer' ? ' me' : '') }, m.body, h('small', null, `${m.name} · ${fmt.ago(m.at)}`))));
           const input = PM.input({ placeholder: 'Write a reply…', 'aria-label': 'Reply', maxLength: 2000 });
           const prev = thread.querySelector('input');
-          thread.replaceChildren(h('div', { class: 'row between' }, h('h3', { style: 'margin:0' }, t.conversation.vendorName), t.conversation.product ? h('a', { class: 'small', href: '#/product/' + t.conversation.product.id }, t.conversation.product.name) : null), chat,
+          PM.fill(thread, h('div', { class: 'row between' }, h('h3', { style: 'margin:0' }, t.conversation.vendorName), t.conversation.product ? h('a', { class: 'small', href: '#/product/' + t.conversation.product.id }, t.conversation.product.name) : null), chat,
             h('form', { class: 'input-group mt-1', onsubmit: async (e) => { e.preventDefault(); if (!input.value.trim()) return; await api(`/conversations/${id}/messages`, { method: 'POST', body: { body: input.value } }); draw(); } }, input, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Send')));
           chat.scrollTop = chat.scrollHeight;
           if (prev && prev.value) input.value = prev.value;
         };
         await draw();
+        PM.reveal(thread);
         timer = setInterval(() => draw().catch(() => {}), 15000);
       }
       return h('div', { class: 'stack' }, h('div', { class: 'page-title' }, h('h1', null, 'Messages')),
@@ -342,12 +343,13 @@
           const input = PM.textarea({ rows: 2, placeholder: 'Write a reply…', 'aria-label': 'Reply', maxLength: 3000 });
           const prev = thread.querySelector('textarea');
           const chat = h('div', { class: 'chat', tabindex: 0, 'aria-label': 'Ticket conversation' }, t.messages.map((m) => h('div', { class: 'bubble' + (m.from === 'user' ? ' me' : '') }, m.body, h('small', null, `${m.from === 'staff' ? 'Support' : 'You'} · ${fmt.ago(m.at)}`))));
-          thread.replaceChildren(h('div', { class: 'row between' }, h('div', null, h('h3', { style: 'margin:0' }, t.subject), h('span', { class: 'xs muted' }, `${t.id} · ${fmt.label(t.category)}`)), PM.status(t.status)), chat,
+          PM.fill(thread, h('div', { class: 'row between' }, h('div', null, h('h3', { style: 'margin:0' }, t.subject), h('span', { class: 'xs muted' }, `${t.id} · ${fmt.label(t.category)}`)), PM.status(t.status)), chat,
             t.status === 'closed' ? h('p', { class: 'muted mt-1' }, 'This ticket is closed. Open a new one if you need more help.') : h('form', { class: 'stack-sm mt-1', onsubmit: async (e) => { e.preventDefault(); if (!input.value.trim()) return; await api(`/tickets/${id}/reply`, { method: 'POST', body: { message: input.value } }); draw(); } }, input, h('button', { class: 'btn btn-primary', type: 'submit', style: 'justify-self:start' }, 'Send reply')));
           chat.scrollTop = chat.scrollHeight;
           if (prev && prev.value) input.value = prev.value;
         };
         await draw();
+        PM.reveal(thread);
         timer = setInterval(() => draw().catch(() => {}), 15000);
       }
       const newTicket = () => {
@@ -366,9 +368,9 @@
       const d = await api('/loyalty');
       const target = d.tier.next ? d.points + d.tier.next.needed : d.points;
       return h('div', { class: 'stack' }, h('div', { class: 'page-title' }, h('h1', null, 'Rewards & coupons')),
-        h('div', { class: 'card card-pad', style: 'background:linear-gradient(120deg,var(--brand),#7c3aed);color:#fff;border:0' },
+        h('div', { class: 'card card-pad loyalty-card' },
           h('div', { class: 'row between' }, h('div', null, h('div', { class: 'small', style: 'opacity:.85' }, 'Your points'), h('div', { style: 'font-size:2.6rem;font-weight:800;line-height:1' }, fmt.num(d.points))), h('span', { class: 'badge badge-accent' }, `${d.tier.name} member`)),
-          h('div', { class: 'progress mt-2', style: 'background:rgba(255,255,255,.25)', role: 'progressbar', 'aria-label': 'Progress to next tier' }, h('span', { style: `width:${d.tier.next ? Math.min(100, (d.points / target) * 100) : 100}%;background:#fff` })),
+          h('div', { class: 'progress mt-2', role: 'progressbar', 'aria-label': 'Progress to next tier' }, h('span', { style: `width:${d.tier.next ? Math.min(100, (d.points / target) * 100) : 100}%` })),
           h('p', { class: 'small mb-0 mt-1', style: 'opacity:.9' }, d.tier.next ? `${fmt.num(d.tier.next.needed)} points to ${d.tier.next.name}. You earn 1 point for every 1,000 spent.` : 'Top tier reached. You earn 1 point for every 1,000 spent.')),
         h('h2', null, 'Redeem points'),
         h('div', { class: 'grid cols-4' }, d.rewards.map((rw) => h('div', { class: 'card card-pad-sm stack-sm' }, h('span', { class: 'kpi-ico' }, icon('gift')), h('strong', null, rw.label), h('div', { class: 'small muted' }, `${fmt.num(rw.cost)} points`),

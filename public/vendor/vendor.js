@@ -206,7 +206,7 @@
           [Boolean(v.branding && v.branding.logo), 'Upload your store logo', '#/settings', 'image'],
         ];
         const done = steps.filter((s) => s[0]).length;
-        actionsSlot.replaceChildren(
+        PM.fill(actionsSlot,
           h('div', { class: 'row' },
             V.can('products') ? h('a', { class: 'btn btn-primary', href: '#/products/new' }, icon('plus'), 'Add product') : null,
             V.can('inventory') ? h('a', { class: 'btn', href: '#/inventory' }, icon('layers'), 'Update stock') : null,
@@ -226,7 +226,7 @@
         if (d.alerts.lowStock) alerts.push(['alert', `${d.alerts.lowStock} product${d.alerts.lowStock > 1 ? 's' : ''} low on stock`, '#/inventory?filter=low']);
         if (d.alerts.returns) alerts.push(['undo', `${d.alerts.returns} return request${d.alerts.returns > 1 ? 's' : ''} waiting`, '#/orders?status=returns']);
         if (d.alerts.unreadMessages) alerts.push(['message', `${d.alerts.unreadMessages} unread message${d.alerts.unreadMessages > 1 ? 's' : ''}`, '#/messages']);
-        box.replaceChildren(
+        PM.fill(box,
           alerts.length ? h('div', { class: 'row' }, alerts.map(([i, t, href]) => h('a', { class: 'chip', href }, icon(i), t))) : null,
           h('div', { class: 'grid cols-4' },
             PM.kpi({ label: 'Revenue', value: fmt.price(k.revenue.value), change: k.revenue.change, icon: 'dollar', spark: d.series.revenue }),
@@ -241,8 +241,8 @@
             PM.dash.panel('Top products', d.topProducts.length ? PM.charts.hbar(d.topProducts.map((p) => ({ label: p.name, value: p.revenue })), { fmt: fmt.price }) : h('p', { class: 'muted' }, 'No sales in this period.'))),
           h('div', { class: 'two-col' },
             PM.dash.panel('Orders per day', PM.charts.bar({ labels: d.series.labels.map((x) => x.slice(5)), series: [{ name: 'Orders', values: d.series.orders, color: 'var(--chart-2)' }], height: 200 })),
-            PM.dash.panel('Recent orders', d.recentOrders.length ? h('div', { class: 'stack-sm' }, d.recentOrders.map((o) => h('a', { class: 'menu-item', href: '#/orders', style: 'border:1px solid var(--border)' }, h('span', { class: 'grow' }, h('strong', { class: 'small' }, o.id), h('div', { class: 'xs muted' }, `${o.customer} · ${fmt.ago(o.createdAt)}`)), PM.status(o.status), h('span', { class: 'price small' }, fmt.price(o.total))))) : PM.empty({ icon: 'package', title: 'No orders yet' }))));
-      } catch (e) { box.replaceChildren(PM.errorState(e, draw)); }
+            PM.dash.panel('Recent orders', d.recentOrders.length ? h('div', { class: 'stack-sm' }, d.recentOrders.map((o) => h('a', { class: 'menu-item', href: '#/orders', style: 'border:1px solid var(--border)' }, h('span', { class: 'grow' }, h('strong', { class: 'small nowrap' }, o.id), h('div', { class: 'xs muted' }, `${o.customer} · ${fmt.ago(o.createdAt)}`)), PM.status(o.status), h('span', { class: 'price small' }, fmt.price(o.total))))) : PM.empty({ icon: 'package', title: 'No orders yet' }))));
+      } catch (e) { PM.fill(box, PM.errorState(e, draw)); }
     }
     draw();
     return h('div', null, PM.dash.title(`Welcome back, ${V.me.name.split(' ')[0]}`, 'Here is how your store is doing.', PM.dash.periodSelect([[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], 30, (n) => { state.days = n; draw(); })), actionsSlot, box);

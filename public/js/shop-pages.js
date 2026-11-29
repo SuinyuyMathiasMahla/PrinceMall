@@ -22,10 +22,10 @@
         hero.className = 'hero ' + variants[current % variants.length];
         const pic = d.featured[current % Math.max(d.featured.length, 1)];
         const link = (s.link || '#/shop').startsWith('/') ? s.link : s.link || '#/shop';
-        hero.replaceChildren(
-          h('div', { class: 'eyebrow', style: 'color:#fff;opacity:.85' }, `Offer ${current + 1} of ${slides.length}`),
+        PM.fill(hero,
+          h('div', { class: 'eyebrow hero-eyebrow' }, `Offer ${current + 1} of ${slides.length}`),
           h('h1', null, s.title), h('p', null, s.subtitle || ''),
-          h('div', { class: 'row mt-1' }, h('a', { class: 'btn btn-lg btn-accent', href: link }, 'Shop now', icon('chevron-right')), h('a', { class: 'btn btn-lg', style: 'background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)', href: '#/shop' }, 'Browse all')),
+          h('div', { class: 'row mt-1 hero-actions' }, h('a', { class: 'btn btn-lg hero-cta', href: link }, 'Shop now', icon('chevron-right')), h('a', { class: 'btn btn-lg hero-ghost', href: '#/shop' }, 'Browse all')),
           pic ? PM.img(pic.image, '', { class: 'hero-pic', loading: 'eager' }) : null,
           slides.length > 1 ? dots : null);
         dots.replaceChildren(...slides.map((_, i) => h('button', { type: 'button', 'aria-label': `Show offer ${i + 1}`, 'aria-current': String(i === current), onclick: () => { current = i; paint(); } })));
@@ -39,25 +39,25 @@
       const promo = d.banners.find((b) => b.placement === 'promo');
       return h('div', null,
         hero,
-        h('div', { class: 'section', style: 'margin-top:24px' }, S.trustStrip()),
+        h('div', { class: 'section section-tight' }, S.trustStrip()),
         h('section', { class: 'section', 'aria-labelledby': 'cats-h' },
           h('div', { class: 'section-head' }, h('h2', { id: 'cats-h' }, 'Shop by category'), h('a', { class: 'btn btn-ghost btn-sm', href: '#/shop' }, 'All products', icon('chevron-right'))),
-          h('div', { class: 'grid cols-4', style: 'grid-template-columns:repeat(auto-fit,minmax(130px,1fr))' }, d.categories.filter((c) => c.count).map((c) =>
+          h('div', { class: 'grid cat-grid' }, d.categories.filter((c) => c.count).map((c) =>
             h('a', { class: 'card card-hover cat-tile', href: '#/shop?category=' + c.slug }, h('span', { class: 'kpi-ico' }, icon(c.icon || 'tag')), h('strong', null, c.name), h('span', { class: 'xs muted' }, `${c.count} products`))))),
         d.deals.length ? h('section', { class: 'section deal-strip', 'aria-labelledby': 'deals-h' },
           h('div', { class: 'section-head' }, h('div', { class: 'row' }, h('h2', { id: 'deals-h' }, 'Deals of the day'), flash ? h('span', { class: 'row', style: 'gap:8px' }, h('span', { class: 'small muted' }, 'Flash sale ends in'), PM.countdown(flash.flashEndsAt)) : null),
             h('a', { class: 'btn btn-ghost btn-sm', href: '#/shop?deals=1' }, 'More deals', icon('chevron-right'))),
-          S.productGrid(d.deals.slice(0, 4))) : null,
-        h('section', { class: 'section' }, S.sectionHead('Featured products', '#/shop?sort=rating'), S.productGrid(d.featured.slice(0, 8))),
-        h('section', { class: 'section' }, S.sectionHead('Best sellers', '#/shop?sort=bestselling'), S.productGrid(d.bestSellers.slice(0, 4))),
-        promo ? h('a', { class: 'hero alt2 section', href: promo.link || '#/shop', style: 'min-height:180px;text-decoration:none;color:#fff;margin-top:48px' }, h('h1', { style: 'max-width:none;font-size:1.8rem' }, promo.title), h('p', { style: 'margin:0' }, promo.subtitle)) : null,
-        h('section', { class: 'section' }, S.sectionHead('Trending now', '#/shop?sort=bestselling'), S.productGrid(d.trending.slice(0, 4))),
+          S.productRow(d.deals.slice(0, 4))) : null,
+        h('section', { class: 'section' }, S.sectionHead('Featured products', '#/shop?sort=rating'), S.productRow(d.featured.slice(0, 8))),
+        h('section', { class: 'section' }, S.sectionHead('Best sellers', '#/shop?sort=bestselling'), S.productRow(d.bestSellers.slice(0, 4))),
+        promo ? h('a', { class: 'hero alt2 section promo', href: promo.link || '#/shop' }, h('h2', null, promo.title), h('p', { style: 'margin:0' }, promo.subtitle)) : null,
+        h('section', { class: 'section' }, S.sectionHead('Trending now', '#/shop?sort=bestselling'), S.productRow(d.trending.slice(0, 4))),
         d.testimonials.length ? h('section', { class: 'section', 'aria-labelledby': 'rev-h' }, h('div', { class: 'section-head' }, h('h2', { id: 'rev-h' }, 'Loved by buyers')),
-          h('div', { class: 'grid cols-3' }, d.testimonials.map((t) => h('figure', { class: 'card quote', style: 'margin:0' }, PM.stars(t.rating), h('blockquote', { style: 'margin:0' }, `“${t.body}”`),
+          h('div', { class: 'grid cols-3 scroller' }, d.testimonials.map((t) => h('figure', { class: 'card quote', style: 'margin:0' }, PM.stars(t.rating), h('blockquote', { style: 'margin:0' }, `“${t.body}”`),
             h('figcaption', { class: 'row' }, h('span', { class: 'avatar' }, fmt.initials(t.name)), h('div', null, h('strong', { class: 'small' }, t.name), h('div', { class: 'xs muted' }, 'on ' + (t.product || 'a product')))))))) : null,
-        h('section', { class: 'section' }, h('div', { class: 'grid cols-3' },
+        h('section', { class: 'section' }, h('div', { class: 'grid cols-3 stat-grid' },
           [['store', fmt.num(d.stats.vendors), 'verified stores'], ['package', fmt.num(d.stats.products), 'products live'], ['users', fmt.num(d.stats.buyers), 'happy buyers']].map(([i, n, l]) =>
-            h('div', { class: 'card card-pad-sm row', style: 'gap:16px' }, h('span', { class: 'kpi-ico', style: 'width:48px;height:48px' }, icon(i)), h('div', null, h('div', { class: 'kpi-value' }, n), h('div', { class: 'muted small' }, l)))))),
+            h('div', { class: 'card card-pad-sm row stat', style: 'gap:16px' }, h('span', { class: 'kpi-ico', style: 'width:48px;height:48px' }, icon(i)), h('div', null, h('div', { class: 'kpi-value' }, n), h('div', { class: 'muted small' }, l)))))),
         S.newsletterBlock());
     });
 
@@ -83,13 +83,12 @@
 
       const sortSel = PM.select([{ value: 'relevance', label: 'Best match' }, { value: 'bestselling', label: 'Best selling' }, { value: 'rating', label: 'Top rated' }, { value: 'newest', label: 'Newest' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }, { value: 'discount', label: 'Biggest discount' }], state.sort, { 'aria-label': 'Sort products', style: 'width:auto;min-width:170px', onchange: (e) => apply({ sort: e.target.value }) });
 
-      function renderFilters(facets) {
+      function renderFilters(facets, total) {
         const min = PM.input({ type: 'number', min: 0, placeholder: 'Min', value: state.minPrice, 'aria-label': 'Minimum price' });
         const max = PM.input({ type: 'number', min: 0, placeholder: 'Max', value: state.maxPrice, 'aria-label': 'Maximum price' });
-        filters.replaceChildren(h('summary', { class: 'row between', style: 'cursor:pointer;font-weight:700;list-style:none' }, h('span', null, icon('filter'), ' Filters'), h('span', { class: 'xs muted' }, 'tap to toggle')),
-          h('div', { class: 'filter-group' }, h('h4', null, 'Category'), h('div', { class: 'filter-list' },
-            h('label', { class: 'check' }, h('input', { type: 'radio', name: 'cat', checked: !state.category, onchange: () => apply({ category: '' }) }), 'All categories'),
-            facets.categories.map((c) => h('label', { class: 'check' }, h('input', { type: 'radio', name: 'cat', checked: state.category === c.slug, onchange: () => apply({ category: c.slug }) }), `${c.name} (${c.count})`)))),
+        const body = h('div', { class: 'filter-body' },
+          h('div', { class: 'filter-sheet-head' }, h('strong', null, 'Filters'), h('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': 'Close filters', onclick: () => { filters.open = false; } }, icon('x'))),
+          h('div', { class: 'filter-group' }, h('h4', null, 'Category'), PM.select([{ value: '', label: 'All categories' }, ...facets.categories.map((c) => ({ value: c.slug, label: `${c.name} (${c.count})` }))], state.category || '', { 'aria-label': 'Category', onchange: (e) => apply({ category: e.target.value }) })),
           h('div', { class: 'filter-group' }, h('h4', null, `Price (${PM.currency})`),
             h('form', { class: 'input-group', onsubmit: (e) => { e.preventDefault(); apply({ minPrice: min.value, maxPrice: max.value }); } }, min, max, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Go')),
             facets.priceMax ? h('div', { class: 'hint mt-1' }, `Range here: ${fmt.num(facets.priceMin)} – ${fmt.num(facets.priceMax)}`) : null),
@@ -98,7 +97,13 @@
           h('div', { class: 'filter-group' }, h('h4', null, 'More'), h('div', { class: 'filter-list' },
             PM.check('In stock only', { checked: state.inStock, onchange: (e) => apply({ inStock: e.target.checked }) }),
             PM.check('On sale / deals', { checked: state.deals, onchange: (e) => apply({ deals: e.target.checked }) }))),
-          h('button', { class: 'btn btn-block', type: 'button', onclick: () => apply({ q: isSearch ? state.q : '', category: '', minPrice: '', maxPrice: '', rating: '', inStock: false, deals: false, vendor: '' }) }, 'Clear all filters'));
+          h('button', { class: 'btn btn-block', type: 'button', onclick: () => apply({ q: isSearch ? state.q : '', category: '', minPrice: '', maxPrice: '', rating: '', inStock: false, deals: false, vendor: '' }) }, 'Clear all filters'),
+          h('button', { class: 'btn btn-primary btn-lg btn-block filter-done', type: 'button', onclick: () => { filters.open = false; } }, total != null ? `Show ${fmt.num(total)} result${total === 1 ? '' : 's'}` : 'Show results'));
+        const old = filters.querySelector('.filter-body');
+        const top = old ? old.scrollTop : 0;
+        filters.replaceChildren(h('summary', { class: 'filter-toggle' }, icon('filter'), h('span', null, 'Filters')),
+          h('div', { class: 'filter-scrim', onclick: () => { filters.open = false; } }), body);
+        body.scrollTop = top;
       }
 
       async function load() {
@@ -109,7 +114,7 @@
         try {
           const d = await api('/products' + PM.qs({ q: state.q, category: state.category, minPrice: state.minPrice, maxPrice: state.maxPrice, rating: state.rating, inStock: state.inStock, deals: state.deals, vendor: state.vendor, sort: state.sort, page: state.page, limit: 12 }));
           if (my !== reqId) return;
-          renderFilters(d.facets);
+          renderFilters(d.facets, d.total);
           sortSel.value = state.sort;
           const cat = d.facets.categories.find((c) => c.slug === state.category);
           const chips = [];
@@ -121,15 +126,15 @@
           if (state.deals) chips.push(['Deals', { deals: false }]);
           if (state.vendor) chips.push(['Store: ' + state.vendor, { vendor: '' }]);
           const recent = PM.store.get('pm-recent', []);
-          head.replaceChildren(
+          PM.fill(head,
             PM.breadcrumbs([{ label: 'Home', href: '#/' }, { label: isSearch ? 'Search' : 'Shop', href: isSearch ? null : null }]),
             h('div', { class: 'page-title', style: 'margin-bottom:8px' }, h('div', null, h('h1', null, isSearch && state.q ? `Results for “${state.q}”` : cat ? cat.name : state.deals ? 'Deals' : 'All products'), h('p', null, `${fmt.num(d.total)} product${d.total === 1 ? '' : 's'}`)),
-              h('div', { class: 'row' }, sortSel,
+              h('div', { class: 'row sort-row' }, sortSel,
                 h('div', { class: 'row-nowrap', role: 'group', 'aria-label': 'View' },
                   h('button', { class: 'btn btn-icon', type: 'button', 'aria-pressed': String(state.view === 'grid'), 'aria-label': 'Grid view', style: state.view === 'grid' ? 'border-color:var(--brand);color:var(--brand)' : '', onclick: () => { state.view = 'grid'; PM.store.set('pm-view', 'grid'); load(); } }, icon('grid')),
                   h('button', { class: 'btn btn-icon', type: 'button', 'aria-pressed': String(state.view === 'list'), 'aria-label': 'List view', style: state.view === 'list' ? 'border-color:var(--brand);color:var(--brand)' : '', onclick: () => { state.view = 'list'; PM.store.set('pm-view', 'list'); load(); } }, icon('list'))))),
             chips.length ? h('div', { class: 'row' }, chips.map(([label, patch]) => h('button', { class: 'chip active', type: 'button', onclick: () => apply(patch), 'aria-label': `Remove filter ${label}` }, label, icon('x')))) : null,
-            isSearch && recent.length ? h('div', { class: 'row small' }, h('span', { class: 'muted' }, 'Recent searches:'), recent.slice(0, 5).map((q) => h('a', { class: 'chip', href: '#/search?q=' + encodeURIComponent(q) }, q))) : null);
+            isSearch && recent.length ? h('div', { class: 'row small chip-scroll' }, h('span', { class: 'muted' }, 'Recent searches:'), recent.slice(0, 5).map((q) => h('a', { class: 'chip', href: '#/search?q=' + encodeURIComponent(q) }, q))) : null);
           results.removeAttribute('aria-busy');
           if (!d.products.length) {
             results.replaceChildren(PM.empty({ icon: 'search', title: 'No products found', text: state.q ? `We couldn't find anything for “${state.q}”. Try a different word or remove some filters.` : 'Try removing some filters.', action: h('div', { class: 'row', style: 'justify-content:center' }, S.categories.slice(0, 4).map((c) => h('a', { class: 'chip', href: '#/shop?category=' + c.slug }, c.name))) }));
@@ -168,6 +173,15 @@
         thumbs.replaceChildren(...items.map((x, k) => h('button', { class: 'thumb', type: 'button', 'aria-pressed': String(k === i), 'aria-label': x.type === 'video' ? 'Show product video' : `Show image ${k + 1}`, onclick: () => showMedia(k) }, x.type === 'img' ? PM.img(x.u, '') : h('span', { class: 'state', style: 'padding:0;height:100%;justify-content:center' }, icon('play')))));
       };
       showMedia(0);
+      // swipe between pictures on touch screens
+      let touchX = null;
+      media.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+      media.addEventListener('touchend', (e) => {
+        if (touchX === null || items.length < 2 || items[state.image].type === 'video') return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        touchX = null;
+        if (Math.abs(dx) > 40) showMedia((state.image + (dx < 0 ? 1 : items.length - 1)) % items.length);
+      }, { passive: true });
 
       // options
       const colorLabel = h('span', { class: 'muted small' }, state.color || 'Choose a color');
@@ -216,12 +230,12 @@
         h('div', null, h('a', { class: 'small', href: '#/store/' + seller.slug }, icon('store'), ' ' + seller.name), h('h1', { style: 'margin:6px 0' }, p.name),
           h('div', { class: 'row' }, p.reviewCount ? h('a', { href: '#reviews', style: 'text-decoration:none', onclick: (e) => { e.preventDefault(); tabs.querySelectorAll('.tab')[1].click(); document.getElementById('tab-body').scrollIntoView({ behavior: 'smooth' }); } }, PM.stars(p.rating, p.reviewCount)) : h('span', { class: 'small muted' }, 'No reviews yet'), PM.badge(p.category, 'brand'),
             out ? PM.badge('Out of stock', 'danger') : p.stock <= 5 ? PM.badge(`Only ${p.stock} left`, 'warning') : PM.badge('In stock', 'success'))),
-        h('div', null, h('span', { class: 'price', style: 'font-size:2rem' }, fmt.price(p.price)), p.originalPrice ? h('span', { class: 'price-old', style: 'font-size:1.1rem' }, fmt.price(p.originalPrice)) : null, p.discountPct ? h('span', { class: 'discount-tag', style: 'margin-left:10px' }, `Save ${p.discountPct}%`) : null,
+        h('div', null, h('span', { class: 'price price-xl' }, fmt.price(p.price)), p.originalPrice ? h('span', { class: 'price-old', style: 'font-size:1.1rem' }, fmt.price(p.originalPrice)) : null, p.discountPct ? h('span', { class: 'discount-tag', style: 'margin-left:10px' }, `Save ${p.discountPct}%`) : null,
           p.flashEndsAt ? h('div', { class: 'row mt-1' }, icon('zap'), h('strong', { class: 'small' }, 'Flash deal ends in'), PM.countdown(p.flashEndsAt)) : null),
         h('p', { class: 'text-2' }, p.description.length > 220 ? p.description.slice(0, 220) + '…' : p.description),
         colorRow, sizeRow,
         h('div', { class: 'row' }, h('div', { class: 'label' }, 'Quantity'), qty),
-        h('div', { class: 'row' }, addBtn, buyBtn, wishBtn, shareBtn),
+        h('div', { class: 'row buy-row' }, addBtn, buyBtn, wishBtn, shareBtn),
         h('div', { class: 'card card-pad-sm stack-sm' },
           h('div', { class: 'row-nowrap' }, icon('truck'), h('span', { class: 'small' }, `Ships within ${seller.processingDays} business day(s) · free standard delivery over ${fmt.price(S.site.freeShippingThreshold || 100000)}`)),
           h('div', { class: 'row-nowrap' }, icon('undo'), h('span', { class: 'small' }, '14-day returns on delivered items')),
@@ -287,12 +301,12 @@
       const tabs = PM.tabs([{ id: 'desc', label: 'Description' }, { id: 'reviews', label: 'Reviews', count: p.reviewCount }, { id: 'ship', label: 'Shipping & returns' }], 'desc', showPane);
       showPane('desc');
 
-      const sticky = h('div', { class: 'sticky-buy glass' }, h('div', { class: 'grow' }, h('div', { class: 'price' }, fmt.price(p.price)), h('div', { class: 'xs muted truncate' }, p.name)), h('button', { class: 'btn btn-primary', type: 'button', disabled: out, onclick: (e) => add(false, e.currentTarget) }, icon('cart'), 'Add to cart'));
-      return h('div', { style: 'padding-bottom:70px' },
+      const sticky = h('div', { class: 'sticky-buy glass' }, h('div', { class: 'grow' }, h('div', { class: 'price' }, fmt.price(p.price)), h('div', { class: 'xs muted truncate' }, p.name)), h('button', { class: 'btn btn-primary', type: 'button', disabled: out, onclick: (e) => add(false, e.currentTarget) }, icon('cart'), out ? 'Sold out' : 'Add'), h('button', { class: 'btn btn-accent', type: 'button', disabled: out, onclick: (e) => add(true, e.currentTarget) }, 'Buy now'));
+      return h('div', { class: 'product-view' },
         PM.breadcrumbs([{ label: 'Home', href: '#/' }, { label: p.category, href: '#/shop?category=' + p.categorySlug }, { label: p.name }]),
         h('div', { class: 'product-page' }, h('div', null, media, thumbs), info),
         h('div', { class: 'mt-4' }, tabs, tabBody),
-        related.length ? h('section', { class: 'section' }, S.sectionHead('You may also like', '#/shop?category=' + p.categorySlug), S.productGrid(related)) : null, sticky);
+        related.length ? h('section', { class: 'section' }, S.sectionHead('You may also like', '#/shop?category=' + p.categorySlug), S.productRow(related)) : null, sticky);
     });
 
     // =========================================================== STORE
@@ -307,8 +321,8 @@
       };
       return h('div', { class: 'stack' },
         PM.breadcrumbs([{ label: 'Home', href: '#/' }, { label: 'Stores' }, { label: s.name }]),
-        h('section', { class: 'store-hero', style: `--store:${s.branding.color || '#4f46e5'}` },
-          h('span', { class: 'avatar avatar-lg', style: 'background:#fff3;color:#fff;width:84px;height:84px' }, s.branding.logo ? PM.img(s.branding.logo, '') : fmt.initials(s.name)),
+        h('section', { class: 'store-hero', style: `--store:${s.branding.color || '#0b0b0b'}` },
+          h('span', { class: 'avatar avatar-lg store-logo' }, s.branding.logo ? PM.img(s.branding.logo, '') : fmt.initials(s.name)),
           h('div', { class: 'grow' }, h('h1', { style: 'margin:0 0 4px' }, s.name), h('p', { style: 'margin:0;opacity:.9' }, s.branding.tagline || s.description),
             h('div', { class: 'row mt-1', style: 'gap:16px;font-size:.9rem' }, h('span', null, icon('pin'), ` ${s.city || ''}${s.country ? ', ' + s.country : ''}`), h('span', null, icon('award'), ` Since ${new Date(s.since).getFullYear()}`), s.reviewCount ? h('span', null, icon('star'), ` ${s.rating} (${s.reviewCount} reviews)`) : null, h('span', null, icon('package'), ` ${s.sales} orders delivered`))),
           h('button', { class: 'btn', type: 'button', onclick: contact }, icon('message'), 'Contact store')),

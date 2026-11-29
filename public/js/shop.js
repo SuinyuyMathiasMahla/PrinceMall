@@ -20,15 +20,13 @@
   };
 
   Shop.paintBadges = function () {
-    const set = (id, n) => {
-      const el = document.getElementById(id);
-      if (!el) return;
+    const set = (name, n) => document.querySelectorAll(`[data-count="${name}"]`).forEach((el) => {
       el.textContent = n > 99 ? '99+' : String(n);
       el.hidden = !n;
-    };
-    set('badge-cart', Shop.counts.cart);
-    set('badge-wish', Shop.wish.size);
-    set('badge-notif', Shop.counts.unread);
+    });
+    set('cart', Shop.counts.cart);
+    set('wish', Shop.wish.size);
+    set('notif', Shop.counts.unread);
   };
 
   Shop.requireLogin = function (ctx) {
@@ -108,6 +106,9 @@
 
   Shop.productGrid = (products, opts) => h('div', { class: 'grid grid-products' }, products.map((p) => Shop.productCard(p, opts)));
 
+  // A section of products: a grid on wide screens, one at a time with sideways scrolling on phones.
+  Shop.productRow = (products) => h('div', { class: 'grid grid-products product-row', role: 'group', 'aria-label': 'Products, scroll sideways to see more', tabindex: 0 }, products.map((p) => Shop.productCard(p)));
+
   // ---------- cart drawer ----------
 
   Shop.openCart = async function () {
@@ -149,7 +150,7 @@
   // ---------- search modal ----------
 
   Shop.openSearch = function () {
-    const input = PM.input({ type: 'search', placeholder: 'Search products, categories and stores', 'aria-label': 'Search', autocomplete: 'off', autofocus: true, style: 'min-height:52px;font-size:1.05rem;padding-left:42px' });
+    const input = PM.input({ type: 'search', placeholder: 'Search products and stores', 'aria-label': 'Search', autocomplete: 'off', autofocus: true, style: 'min-height:52px;font-size:1.05rem;padding-left:42px' });
     const results = h('div', { class: 'mt-2' });
     let layer = { close: () => {} };
     const go = (q) => {
@@ -162,7 +163,7 @@
     };
     const idle = () => {
       const recent = PM.store.get('pm-recent', []);
-      results.replaceChildren(
+      PM.fill(results,
         recent.length ? h('div', null, h('div', { class: 'row between' }, h('strong', { class: 'small' }, 'Recent searches'), h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { PM.store.set('pm-recent', []); idle(); } }, 'Clear')),
           h('div', { class: 'row mt-1' }, recent.map((r) => h('button', { class: 'chip', type: 'button', onclick: () => go(r) }, icon('clock'), r)))) : null,
         h('div', { class: 'mt-2' }, h('strong', { class: 'small' }, 'Browse categories'),
@@ -173,7 +174,7 @@
       if (!q) return idle();
       try {
         const s = await api('/suggest?q=' + encodeURIComponent(q));
-        results.replaceChildren(
+        PM.fill(results,
           s.products.length ? h('div', { class: 'stack-sm' }, h('strong', { class: 'small' }, 'Products'), s.products.map((p) => h('a', { class: 'menu-item', href: '#/product/' + p.id, onclick: () => layer.close() }, PM.img(p.image, '', { style: 'width:40px;height:40px;border-radius:8px;object-fit:cover' }), h('span', { class: 'grow' }, p.name, h('div', { class: 'xs muted' }, p.category)), h('span', { class: 'price small' }, fmt.price(p.price))))) : null,
           s.categories.length ? h('div', { class: 'mt-1' }, h('strong', { class: 'small' }, 'Categories'), h('div', { class: 'row mt-1' }, s.categories.map((c) => h('a', { class: 'chip', href: '#/shop?category=' + c.slug, onclick: () => layer.close() }, c.name)))) : null,
           s.stores.length ? h('div', { class: 'mt-1' }, h('strong', { class: 'small' }, 'Stores'), h('div', { class: 'row mt-1' }, s.stores.map((c) => h('a', { class: 'chip', href: '#/store/' + c.slug, onclick: () => layer.close() }, icon('store'), c.name)))) : null,
@@ -183,13 +184,14 @@
     input.addEventListener('input', suggest);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(input.value); });
     // spotlight-style panel without a title bar
-    const spot = h('div', { class: 'modal lg', role: 'dialog' }, h('div', { class: 'modal-body' }, h('div', { class: 'input-icon' }, icon('search'), input), results));
+    const spot = h('div', { class: 'modal lg search-panel', role: 'dialog' }, h('div', { class: 'modal-body' }, h('div', { class: 'row-nowrap' }, h('div', { class: 'input-icon grow' }, icon('search'), input), h('button', { class: 'btn btn-ghost search-cancel', type: 'button', onclick: () => layer.close() }, 'Cancel')), results));
     const back = h('div', { class: 'backdrop top' }, spot);
     document.body.append(back);
     document.body.style.overflow = 'hidden';
-    const close = () => { back.remove(); document.removeEventListener('keydown', esc, true); if (!document.querySelector('.backdrop')) document.body.style.overflow = ''; };
+    const close = () => { back.remove(); window.removeEventListener('hashchange', close); document.removeEventListener('keydown', esc, true); if (!document.querySelector('.backdrop')) document.body.style.overflow = ''; };
     const esc = (e) => { if (e.key === 'Escape') close(); };
     layer = { close };
+    window.addEventListener('hashchange', close);
     spot.setAttribute('aria-modal', 'true'); spot.setAttribute('aria-label', 'Search');
     back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
     document.addEventListener('keydown', esc, true);
@@ -228,21 +230,20 @@
 
   Shop.buildHeader = function () {
     const me = Shop.me;
-    const badge = (id) => h('span', { class: 'badge-dot', id, hidden: true });
-    let megaOpen = null;
-    const closeMega = () => { if (megaOpen) { megaOpen.remove(); megaOpen = null; } };
-    const catBtn = h('button', { class: 'btn btn-ghost', type: 'button', 'aria-expanded': 'false', 'aria-haspopup': 'true', onclick: (e) => {
-      if (megaOpen) { closeMega(); e.currentTarget.setAttribute('aria-expanded', 'false'); return; }
-      e.currentTarget.setAttribute('aria-expanded', 'true');
-      megaOpen = h('div', { class: 'mega' }, h('div', { class: 'container' }, h('div', { class: 'mega-grid' },
-        ...Shop.categories.map((c) => h('a', { class: 'mega-item', href: '#/shop?category=' + c.slug, onclick: closeMega },
-          h('span', { class: 'mega-ico' }, icon(c.icon || 'tag')), h('span', null, h('strong', null, c.name), h('div', { class: 'xs muted' }, `${c.count} products`)))),
-        h('a', { class: 'mega-promo', href: '#/shop?deals=1', style: 'text-decoration:none;color:#fff', onclick: closeMega }, h('strong', { style: 'font-size:1.2rem' }, 'Today\'s deals'), h('span', null, 'Save up to 30% on top-rated products →')))));
-      header.append(megaOpen);
-      document.addEventListener('mousedown', function outside(ev) { if (megaOpen && !megaOpen.contains(ev.target) && !catBtn.contains(ev.target)) { closeMega(); catBtn.setAttribute('aria-expanded', 'false'); } if (!megaOpen) document.removeEventListener('mousedown', outside); });
+    const badge = (name) => h('span', { class: 'badge-dot', 'data-count': name, hidden: true });
+    let catPop = null;
+    const catBtn = h('button', { class: 'btn btn-ghost', type: 'button', 'aria-expanded': 'false', 'aria-haspopup': 'menu', onclick: (e) => {
+      // PM.popover resets aria-expanded to "false" whenever it closes, so it tells us if the menu is still open.
+      if (catPop && e.currentTarget.getAttribute('aria-expanded') === 'true') { catPop.close(); catPop = null; return; }
+      const items = [
+        h('a', { class: 'menu-item', href: '#/shop' }, icon('grid'), 'All products'),
+        h('hr', { style: 'margin:4px 0' }),
+        ...Shop.categories.map((c) => h('a', { class: 'menu-item', href: '#/shop?category=' + c.slug }, icon(c.icon || 'tag'), `${c.name} (${c.count})`)),
+        h('hr', { style: 'margin:4px 0' }),
+        h('a', { class: 'menu-item', href: '#/shop?deals=1' }, icon('percent'), 'Today\'s deals'),
+      ];
+      catPop = PM.popover(e.currentTarget, items, { align: 'left' });
     } }, icon('grid'), 'Categories', icon('chevron-down'));
-    window.addEventListener('hashchange', () => { closeMega(); catBtn.setAttribute('aria-expanded', 'false'); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && megaOpen) { closeMega(); catBtn.setAttribute('aria-expanded', 'false'); catBtn.focus(); } });
 
     const profile = me
       ? h('button', { class: 'btn btn-ghost', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Account menu', onclick: (e) => {
@@ -261,25 +262,50 @@
           ];
           PM.popover(e.currentTarget, items);
         } }, h('span', { class: 'avatar', style: 'width:30px;height:30px' }, me.avatar ? PM.img(me.avatar, '') : fmt.initials(me.name)))
-      : h('a', { class: 'btn btn-ghost', href: '#/login', 'aria-label': 'Log in' }, icon('user'), h('span', { class: 'hide-xs' }, 'Log in'));
+      : h('a', { class: 'btn btn-ghost header-login', href: '#/login', 'aria-label': 'Log in' }, icon('user'), h('span', { class: 'hide-xs' }, 'Log in'));
 
     const header = h('header', { class: 'header glass', id: 'header-slot' },
-      h('div', { class: 'announce' }, `Free standard delivery on orders over ${fmt.price(Shop.site.freeShippingThreshold || 100000)}  ·  Verified sellers  ·  14-day returns`),
+      h('div', { class: 'announce' }, `Free standard delivery on orders over ${fmt.price(Shop.site.freeShippingThreshold || 100000)}`, h('span', { class: 'announce-extra' }, '  ·  Verified sellers  ·  14-day returns')),
       h('div', { class: 'container' }, h('div', { class: 'header-inner' },
         h('button', { class: 'btn btn-ghost btn-icon only-mobile', type: 'button', 'aria-label': 'Open menu', onclick: Shop.openMenu }, icon('menu')),
         h('a', { class: 'logo', href: '#/' }, h('span', { class: 'logo-mark' }, 'P'), 'PrinceMall'),
         h('div', { class: 'nav-links' }, catBtn, h('a', { class: 'btn btn-ghost', href: '#/shop?deals=1' }, icon('percent'), 'Deals'), h('a', { class: 'btn btn-ghost', href: '/vendor/#/register' }, icon('store'), 'Sell with us')),
         h('div', { class: 'searchbar' }, h('button', { class: 'btn', type: 'button', onclick: Shop.openSearch, 'aria-label': 'Search products' }, icon('search'), 'Search products, categories, stores…')),
         h('div', { class: 'header-actions' },
-          h('button', { class: 'btn btn-ghost btn-icon only-mobile', type: 'button', 'aria-label': 'Search', onclick: Shop.openSearch }, icon('search')),
-          PM.theme.toggleButton(),
+          h('span', { class: 'header-theme' }, PM.theme.toggleButton()),
           me ? h('a', { class: 'btn btn-ghost hide-xs', href: '#/account/orders', title: 'See your orders and track deliveries' }, icon('package'), h('span', { class: 'nav-orders-label' }, 'My orders')) : null,
-          h('a', { class: 'btn btn-ghost btn-icon hide-xs', href: '#/account/wishlist', 'aria-label': 'Wishlist' }, icon('heart'), badge('badge-wish')),
-          h('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': 'Notifications', onclick: Shop.openNotifications }, icon('bell'), badge('badge-notif')),
-          h('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': 'Open cart', onclick: Shop.openCart }, icon('cart'), badge('badge-cart')),
-          profile))));
+          h('a', { class: 'btn btn-ghost btn-icon hide-xs', href: '#/account/wishlist', 'aria-label': 'Wishlist' }, icon('heart'), badge('wish')),
+          h('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': 'Notifications', onclick: Shop.openNotifications }, icon('bell'), badge('notif')),
+          h('button', { class: 'btn btn-ghost btn-icon header-cart', type: 'button', 'aria-label': 'Open cart', onclick: Shop.openCart }, icon('cart'), badge('cart')),
+          profile)),
+        h('button', { class: 'search-pill', type: 'button', onclick: Shop.openSearch }, icon('search'), h('span', null, 'Search products and stores'))));
     setTimeout(Shop.paintBadges, 0);
     return header;
+  };
+
+  // ---------- bottom tab bar (phones) ----------
+
+  Shop.buildTabbar = function () {
+    const link = (key, href, ic, label, count) => h('a', { class: 'tabbar-item', href, 'data-tab': key }, h('span', { class: 'tabbar-ico' }, icon(ic), count ? h('span', { class: 'badge-dot', 'data-count': count, hidden: true }) : null), h('span', null, label));
+    return h('nav', { class: 'tabbar shop-tabbar', 'aria-label': 'Quick navigation' },
+      link('home', '#/', 'home', 'Home'),
+      link('shop', '#/shop', 'grid', 'Shop'),
+      link('deals', '#/shop?deals=1', 'percent', 'Deals'),
+      link('cart', '#/cart', 'cart', 'Cart', 'cart'),
+      link('account', '#/account', 'user', 'Account'));
+  };
+
+  Shop.markTab = function () {
+    const { path, query } = Shop.router.parse();
+    const key = path === '/' ? 'home'
+      : /^\/(shop|search|product|store|category)/.test(path) ? (query.get('deals') ? 'deals' : 'shop')
+        : /^\/(cart|checkout|order-success)/.test(path) ? 'cart'
+          : /^\/(account|login|register|forgot|reset|verify)/.test(path) ? 'account' : '';
+    document.querySelectorAll('.tabbar-item').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === key ? 'page' : 'false'));
+    // keep the active account section visible in the sideways-scrolling menu
+    const nav = document.querySelector('.side-nav');
+    const on = nav && nav.querySelector('[aria-current="page"]');
+    if (on) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   };
 
   Shop.openMenu = function () {
@@ -295,7 +321,8 @@
       Shop.categories.map((c) => h('a', { class: 'menu-item', href: '#/shop?category=' + c.slug, onclick: close }, icon(c.icon || 'tag'), c.name)),
       h('div', { class: 'nav-group' }, 'More'),
       h('a', { class: 'menu-item', href: '#/support', onclick: close }, icon('help'), 'Help & support'),
-      h('a', { class: 'menu-item', href: '/vendor/#/register', onclick: close }, icon('store'), 'Sell with us')) });
+      h('a', { class: 'menu-item', href: '/vendor/#/register', onclick: close }, icon('store'), 'Sell with us'),
+      h('div', { class: 'menu-item between' }, h('span', null, 'Light / dark mode'), PM.theme.toggleButton())) });
   };
 
   // ---------- footer ----------
@@ -327,9 +354,10 @@
     await Shop.refresh();
     try { Shop.categories = (await api('/categories')).categories.filter((c) => c.count > 0); } catch { Shop.categories = []; }
     const main = h('main', { id: 'main', class: 'container', style: 'padding-top:24px;min-height:60vh', tabindex: -1 });
-    document.getElementById('app').replaceChildren(Shop.buildHeader(), main, Shop.buildFooter());
+    document.getElementById('app').replaceChildren(Shop.buildHeader(), main, Shop.buildFooter(), Shop.buildTabbar());
+    Shop.paintBadges();
     Shop.router = PM.createRouter({
-      outlet: main, titleSuffix: ' - PrinceMall',
+      outlet: main, titleSuffix: ' - PrinceMall', onAfter: () => Shop.markTab(),
       onError: (err, ctx, router) => {
         if (err.status === 401) { Shop.me = null; router.go('/login?next=' + encodeURIComponent(ctx.path)); return null; }
         return null;

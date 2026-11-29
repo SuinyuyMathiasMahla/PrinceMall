@@ -46,6 +46,7 @@
             actions: [{ label: 'Cancel' }, { label: 'Start sale', kind: 'primary', onClick: async () => { try { await api('/vendor/flash', { method: 'POST', body: { productId: sel.value, price: Number(price.value), endsAt: toIso(ends.value) } }); PM.toast('Flash sale started'); draw(); } catch (e) { PM.toast(e.message, 'error'); return false; } } }] });
         }
         await draw();
+      PM.reveal(thread);
         return root;
       },
       async discounts() {
@@ -88,12 +89,12 @@
     async function draw() {
       try {
         const d = await api('/vendor/analytics?days=' + state.days);
-        box.replaceChildren(
+        PM.fill(box,
           h('div', { class: 'two-col' }, PM.dash.panel('Revenue trend', PM.charts.line({ labels: d.revenueTrend.labels, series: [{ name: 'Revenue', values: d.revenueTrend.revenue }], fmt: money, height: 260 })), PM.dash.panel('Sales by category', d.categoryShare.length ? PM.charts.donut({ items: d.categoryShare, size: 160, fmt: money, centerLabel: 'Revenue' }) : h('p', { class: 'muted' }, 'No data yet.'))),
           h('div', { class: 'two-col' }, PM.dash.panel('Customer growth', PM.charts.line({ labels: d.customerGrowth.map((g) => g.label), series: [{ name: 'Total customers', values: d.customerGrowth.map((g) => g.total), color: 'var(--chart-4)' }], height: 220 })), PM.dash.panel('Sales by city', d.geography.length ? PM.charts.hbar(d.geography.map((g) => ({ label: g.city, value: g.revenue })), { fmt: money }) : h('p', { class: 'muted' }, 'No data yet.'))),
           h('div', { class: 'grid cols-3' }, PM.kpi({ label: 'Product views', value: fmt.num(d.funnel.views), icon: 'eye' }), PM.kpi({ label: 'Orders in period', value: fmt.num(d.funnel.orders), icon: 'package' }), PM.kpi({ label: 'Conversion', value: fmt.pct(d.funnel.conversion), icon: 'percent', note: 'Orders ÷ all-time views' })),
           PM.dash.panel('Product performance', PM.table({ columns: [{ key: 'name', label: 'Product', sortable: true }, { key: 'units', label: 'Units', sortable: true, align: 'r' }, { key: 'revenue', label: 'Revenue', sortable: true, align: 'r', render: (p) => money(p.revenue) }, { key: 'views', label: 'Views', sortable: true, align: 'r', render: (p) => fmt.num(p.views) }, { key: 'conversion', label: 'Conversion', sortable: true, align: 'r', render: (p) => fmt.pct(p.conversion) }], rows: d.topProducts, rowKey: 'id' }).el, { flush: false }));
-      } catch (e) { box.replaceChildren(PM.errorState(e, draw)); }
+      } catch (e) { PM.fill(box, PM.errorState(e, draw)); }
     }
     draw();
     return h('div', null, PM.dash.title('Analytics', 'Understand what sells and who buys.', PM.dash.periodSelect([[30, 'Last 30 days'], [90, 'Last 90 days'], [180, 'Last 180 days']], 90, (n) => { state.days = n; draw(); })), box);
@@ -195,7 +196,7 @@
       },
       branding() {
         const b = v.branding || {};
-        const f = { color: h('input', { type: 'color', value: b.color || '#4f46e5', style: 'width:64px;height:42px;border:1px solid var(--border-strong);border-radius:8px;padding:2px;background:none' }), tagline: PM.input({ value: b.tagline || '', maxLength: 100 }), logo: PM.imagePicker({ values: b.logo ? [b.logo] : [], max: 1 }), banner: PM.imagePicker({ values: b.banner ? [b.banner] : [], max: 1 }) };
+        const f = { color: h('input', { type: 'color', value: b.color || '#0b0b0b', style: 'width:64px;height:42px;border:1px solid var(--border-strong);border-radius:8px;padding:2px;background:none' }), tagline: PM.input({ value: b.tagline || '', maxLength: 100 }), logo: PM.imagePicker({ values: b.logo ? [b.logo] : [], max: 1 }), banner: PM.imagePicker({ values: b.banner ? [b.banner] : [], max: 1 }) };
         return form([PM.field('Brand color', f.color), PM.field('Tagline', f.tagline), h('div', null, h('div', { class: 'label' }, 'Logo'), f.logo), h('div', null, h('div', { class: 'label' }, 'Cover image'), f.banner)], () => ({ branding: { color: f.color.value, tagline: f.tagline.value, logo: f.logo.values()[0] || '', banner: f.banner.values()[0] || '' } }));
       },
       shipping() {

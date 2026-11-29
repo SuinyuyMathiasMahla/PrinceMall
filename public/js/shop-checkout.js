@@ -59,7 +59,7 @@
 
       function draw(cart) {
         if (!cart.items.length) {
-          root.replaceChildren(h('div', { class: 'page-title' }, h('h1', null, 'Your cart')), PM.empty({ icon: 'cart', title: 'Your cart is empty', text: 'Looks like you have not added anything yet.', action: h('a', { class: 'btn btn-primary btn-lg', href: '#/shop' }, 'Start shopping') }));
+          PM.fill(root, h('div', { class: 'page-title' }, h('h1', null, 'Your cart')), PM.empty({ icon: 'cart', title: 'Your cart is empty', text: 'Looks like you have not added anything yet.', action: h('a', { class: 'btn btn-primary btn-lg', href: '#/shop' }, 'Start shopping') }));
           return;
         }
         const after = cart.subtotal - cart.discount;
@@ -78,7 +78,7 @@
         const estimate = h('div', { class: 'stack-sm' }, h('strong', { class: 'small' }, 'Estimate delivery'),
           h('form', { class: 'input-group', onsubmit: (e) => { e.preventDefault(); state.city = city.value.trim(); PM.store.set('pm-city', state.city); load(); } }, city, h('button', { class: 'btn', type: 'submit' }, 'Update')),
           cart.deliveryOptions.map((o) => h('label', { class: 'option', style: 'padding:8px 12px' }, h('input', { type: 'radio', name: 'dl', checked: state.delivery === o.id, onchange: () => { state.delivery = o.id; load(); } }), h('span', { class: 'grow' }, h('strong', { class: 'small' }, o.label), h('div', { class: 'xs muted' }, o.days)), h('strong', { class: 'small' }, o.fee ? fmt.price(o.fee) : 'Free'))));
-        root.replaceChildren(
+        PM.fill(root,
           h('div', { class: 'page-title' }, h('div', null, h('h1', null, 'Your cart'), h('p', null, `${cart.count} item${cart.count === 1 ? '' : 's'}`)), h('a', { class: 'btn', href: '#/shop' }, icon('chevron-left'), 'Continue shopping')),
           h('div', { class: 'cart-grid' },
             h('div', { class: 'stack' },
@@ -95,11 +95,11 @@
           api('/cart/recommendations').then((d) => {
             recs = d.products;
             const slot = root.querySelector('#recs');
-            if (slot && recs.length) slot.replaceChildren(S.sectionHead('Recommended for you'), S.productGrid(recs));
+            if (slot && recs.length) slot.replaceChildren(S.sectionHead('Recommended for you'), S.productRow(recs));
           }).catch(() => {});
         } else {
           const slot = root.querySelector('#recs');
-          if (slot && recs.length) slot.replaceChildren(S.sectionHead('Recommended for you'), S.productGrid(recs));
+          if (slot && recs.length) slot.replaceChildren(S.sectionHead('Recommended for you'), S.productRow(recs));
         }
       }
       await load();
@@ -169,7 +169,7 @@
             h('label', { class: 'option' }, h('input', { type: 'radio', name: 'addr', checked: st.savedId === 'new', onchange: () => { st.savedId = 'new'; st.ship = { fullName: S.me.name, phone: '', address: '', city: '', region: '', country: 'Cameroon' }; drawNew(); } }), h('strong', null, 'Use a new address'))) : null,
           newForm,
           PM.check('Billing address is the same as shipping', { checked: st.billingSame, onchange: (e) => { st.billingSame = e.target.checked; drawBill(); } }), billBox, err,
-          h('div', { class: 'row between' }, h('a', { class: 'btn', href: '#/cart' }, icon('chevron-left'), 'Back to cart'),
+          h('div', { class: 'row between form-actions' }, h('a', { class: 'btn', href: '#/cart' }, icon('chevron-left'), 'Back to cart'),
             h('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
               err.clear();
               const shipProblem = validAddress(st.ship);
@@ -190,7 +190,7 @@
         return h('div', { class: 'stack' }, h('h2', { style: 'margin:0' }, 'Choose a delivery option'),
           cart.deliveryOptions.map((o) => h('label', { class: 'option' }, h('input', { type: 'radio', name: 'dl', checked: st.delivery === o.id, onchange: async () => { st.delivery = o.id; await reloadCart(); drawSummary(); } }),
             h('span', { class: 'grow' }, h('strong', null, o.label), h('div', { class: 'small muted' }, `${o.days}${o.id === 'pickup' ? '' : ' · to ' + (st.ship.city || 'your city')}`)), h('strong', null, o.fee ? fmt.price(o.fee) : 'Free'))),
-          h('div', { class: 'row between' }, h('button', { class: 'btn', type: 'button', onclick: () => { st.step = 1; draw(); } }, icon('chevron-left'), 'Back'),
+          h('div', { class: 'row between form-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { st.step = 1; draw(); } }, icon('chevron-left'), 'Back'),
             h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { st.step = 3; draw(); } }, 'Continue to payment', icon('chevron-right'))));
       }
 
@@ -216,7 +216,7 @@
         return h('div', { class: 'stack' }, h('h2', { style: 'margin:0' }, 'How would you like to pay?'),
           h('div', { class: 'stack-sm', role: 'radiogroup', 'aria-label': 'Payment method' }, PAYMENTS.map(([id, label, sub, ic]) => h('label', { class: 'option' }, h('input', { type: 'radio', name: 'pay', checked: st.method === id, onchange: () => { st.method = id; drawPanel(); } }), h('span', { class: 'kpi-ico', style: 'flex:none' }, icon(ic)), h('span', null, h('strong', null, label), h('div', { class: 'small muted' }, sub))))),
           panel, err,
-          h('div', { class: 'row between' }, h('button', { class: 'btn', type: 'button', onclick: () => { st.step = 2; draw(); } }, icon('chevron-left'), 'Back'),
+          h('div', { class: 'row between form-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { st.step = 2; draw(); } }, icon('chevron-left'), 'Back'),
             h('button', { class: 'btn btn-primary', type: 'button', onclick: () => {
               err.clear();
               if (st.method === 'mobile_money' && !/^\+?[0-9 ()-]{6,20}$/.test(st.momo.trim())) return err.show('Enter a valid Mobile Money number');
@@ -243,7 +243,7 @@
           block('Delivery', 2, h('div', { class: 'small text-2' }, `${cart.delivery.label} · ${cart.delivery.days} · ${cart.delivery.fee ? fmt.price(cart.delivery.fee) : 'Free'}`)),
           block('Payment', 3, h('div', { class: 'small text-2' }, payLabel(st.method), st.method === 'mobile_money' ? ` · ${st.provider} ${st.momo}` : '', h('div', { class: 'xs muted' }, st.method === 'cod' ? 'You pay the courier when the parcel arrives.' : 'Marked as paid after our team confirms the money arrived.'))),
           h('div', { class: 'card card-pad-sm' }, h('strong', null, 'Items'), cart.items.map((l) => h('div', { class: 'row-nowrap mt-1' }, PM.img(l.image, '', { style: 'width:48px;height:48px;border-radius:8px;object-fit:cover' }), h('div', { class: 'grow small' }, l.name, h('div', { class: 'xs muted' }, `Qty ${l.quantity} · ${l.vendorName}`)), h('span', { class: 'price small' }, fmt.price(l.lineTotal))))),
-          err, h('div', { class: 'row between' }, h('button', { class: 'btn', type: 'button', onclick: () => { st.step = 3; draw(); } }, icon('chevron-left'), 'Back'), place),
+          err, h('div', { class: 'row between form-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { st.step = 3; draw(); } }, icon('chevron-left'), 'Back'), place),
           h('p', { class: 'xs muted center' }, 'By placing your order you agree to our terms. Nothing is charged automatically: payment is confirmed by a person.'));
       }
 

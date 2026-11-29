@@ -92,7 +92,7 @@
     }
     function paint() {
       const shown = tickets.filter((t) => !state.status || t.status === state.status);
-      listBox.replaceChildren(...(shown.length ? shown.map((t) => h('button', { class: 'convo-item', type: 'button', onclick: () => openTicket(t.id) }, h('div', { class: 'row between' }, h('strong', { class: 'truncate' }, t.subject), PM.status(t.status)), h('div', { class: 'xs muted' }, `${t.userName} · ${fmt.ago(t.updatedAt)}`))) : [h('div', { class: 'card-pad-sm muted small' }, 'No tickets in this view.')]));
+      listBox.replaceChildren(...(shown.length ? shown.map((t) => h('button', { class: 'convo-item', type: 'button', onclick: () => { openTicket(t.id); PM.reveal(thread); } }, h('div', { class: 'row between' }, h('strong', { class: 'truncate' }, t.subject), PM.status(t.status)), h('div', { class: 'xs muted' }, `${t.userName} · ${fmt.ago(t.updatedAt)}`))) : [h('div', { class: 'card-pad-sm muted small' }, 'No tickets in this view.')]));
     }
     load();
     return h('div', { class: 'stack' }, PM.dash.title('Support tickets', 'Replies appear in the customer’s account and notifications.'), tabsBox, h('div', { class: 'convo' }, listBox, thread));
@@ -106,13 +106,13 @@
       try {
         const d = await api('/admin/security' + PM.qs({ ...state, limit: 15 }));
         const s = d.summary;
-        box.replaceChildren(
+        PM.fill(box,
           h('div', { class: 'grid cols-4' }, PM.kpi({ label: 'Failed logins (24h)', value: String(s.failedLogins24h), icon: 'alert', invert: true }), PM.kpi({ label: 'Successful logins (24h)', value: String(s.logins24h), icon: 'check' }), PM.kpi({ label: 'Active sessions', value: String(s.activeSessions), icon: 'key' }), PM.kpi({ label: 'Suspended accounts', value: String(s.suspendedAccounts), icon: 'lock', note: `${s.unverifiedEmails} unverified emails` })),
           s.failedLogins24h > 10 ? PM.alert('warning', 'Many failed logins in the last 24 hours. Logins are rate-limited per IP and email (5 tries, then a 10 minute lock).') : null,
           h('div', { class: 'toolbar', style: 'margin:0' }, h('h3', { style: 'margin:0' }, 'Audit log'), PM.select([{ value: '', label: 'All events' }, ...['login', 'login_failed', 'signup', 'password_changed', 'password_reset', 'vendor_approve', 'vendor_reject', 'vendor_suspend', 'user_updated', 'product_updated', 'settings_changed', 'sessions_revoked'].map((a) => ({ value: a, label: fmt.label(a) }))], state.action, { 'aria-label': 'Event type', style: 'width:auto', onchange: (e) => { state.action = e.target.value; state.page = 1; load(); } })),
           PM.table({ columns: [{ key: 'at', label: 'When', render: (a) => fmt.dateTime(a.at) }, { key: 'who', label: 'Who' }, { key: 'action', label: 'Event', render: (a) => PM.badge(fmt.label(a.action), a.action.includes('fail') ? 'danger' : 'neutral') }, { key: 'detail', label: 'Detail', render: (a) => h('span', { class: 'small text-2' }, a.detail) }, { key: 'ip', label: 'IP', render: (a) => h('span', { class: 'code' }, a.ip || '—') }], rows: d.events, empty: PM.empty({ icon: 'shield', title: 'No events yet' }) }).el,
           PM.pagination({ page: d.page, pages: d.pages, onChange: (n) => { state.page = n; load(); } }));
-      } catch (e) { box.replaceChildren(PM.errorState(e, load)); }
+      } catch (e) { PM.fill(box, PM.errorState(e, load)); }
     }
     load();
     return h('div', null, PM.dash.title('Security monitoring', 'Sign-ins and administrative actions.'), box);
