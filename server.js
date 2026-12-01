@@ -1,11 +1,13 @@
 'use strict';
 // PrinceMall server. Run with:  node server.js   then open http://localhost:3000
-// Uses only Node's built-in modules, so there is nothing to install.
+// Data is stored in PostgreSQL; set DATABASE_URL (locally: node --env-file=.env server.js).
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { handleApi } = require('./lib/api');
+const { sendJson } = require('./lib/http');
+const { transaction } = require('./lib/store');
 const { purgeExpiredSessions } = require('./lib/auth');
 const { seedIfEmpty } = require('./lib/seed');
 
@@ -71,20 +73,38 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+// Once per server start: add demo data if the database is empty, and drop expired sessions.
+// If it fails (database unreachable), the next API request tries again.
+let startup = null;
+function prepareDatabase() {
+  if (!startup) {
+    let credentials = null;
+    startup = transaction(() => {
+      credentials = seedIfEmpty();
+      purgeExpiredSessions();
+    }).then(() => {
+      if (credentials) console.log('\nDemo data was created. Demo logins (shown only this once):\n' + credentials);
+    }).catch((err) => {
+      startup = null;
+      throw err;
+    });
+  }
+  return startup;
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/')) handleApi(req, res, url);
-  else serveStatic(req, res, url.pathname);
+  if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
+  prepareDatabase().then(() => handleApi(req, res, url), (err) => {
+    console.error('Database startup failed:', err);
+    sendJson(res, 500, { error: 'Something went wrong on the server' });
+  });
 });
 
-const credentials = seedIfEmpty();
-purgeExpiredSessions();
 server.listen(PORT, () => {
   console.log(`PrinceMall is running at http://localhost:${PORT}`);
   console.log(`  Shop:   http://localhost:${PORT}/`);
   console.log(`  Vendor: http://localhost:${PORT}/vendor/`);
   console.log(`  Admin:  http://localhost:${PORT}/admin/`);
-  if (credentials) {
-    console.log('\nDemo data was created. Demo logins (also saved in data/credentials.txt):\n' + credentials);
-  }
 });
+prepareDatabase().catch((err) => console.error('Database startup failed:', err));
