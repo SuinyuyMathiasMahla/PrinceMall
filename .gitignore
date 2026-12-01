@@ -4,7 +4,6 @@ data/*.json
 data/*.tmp
 data/credentials.txt
 # Images uploaded by sellers and buyers
-public/uploads/
 # Secrets (database connection string)
 .env
 .env.*
